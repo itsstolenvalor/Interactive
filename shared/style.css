@@ -1,0 +1,46 @@
+/* Stolen Valor plug-in previews: the page around the canvas, hotspots, menus, tooltips and text entry. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: transparent; }
+.demo { width: min(100%, var(--max-width, 1280px)); margin-inline: auto; }
+.instrument { position: relative; aspect-ratio: var(--aspect); user-select: none; -webkit-user-select: none; }
+.instrument canvas, .instrument .controls { position: absolute; inset: 0; width: 100%; height: 100%; }
+.instrument canvas { display: block; border-radius: calc(var(--scale, 1) * 40px); }
+.hotspot {
+  position: absolute; margin: 0; padding: 0; border: 0; background: transparent; color: transparent;
+  appearance: none; cursor: pointer; touch-action: manipulation; border-radius: 4px; outline: none;
+}
+.hotspot:focus-visible { box-shadow: 0 0 0 2px #54d2c8; }
+.hotspot.round { border-radius: 50%; }
+.hotspot[role="slider"] { cursor: default; touch-action: none; }
+.hotspot.readout { cursor: text; }
+.hotspot:disabled, .hotspot[aria-disabled="true"] { cursor: default; }
+.sv-menu {
+  position: fixed; z-index: 1000; padding: calc(var(--menu-scale) * 2px);
+  background: #29292b; box-shadow: 0 4px 14px rgb(0 0 0 / .45);
+  font: calc(var(--menu-scale) * 17px) / 1 Arial, "Liberation Sans", Arimo, Helvetica, sans-serif;
+}
+.sv-menu-row {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: calc(var(--menu-scale) * 30px);
+  margin: 0; padding: 0 calc(var(--menu-scale) * var(--pad, 24px)); border: 0; outline: none;
+  box-shadow: inset 0 0 0 calc(var(--menu-scale) * 1px) #858587; background: transparent; color: #f7f7f7;
+  font: inherit; white-space: nowrap; cursor: pointer;
+}
+.sv-menu-row + .sv-menu-row { margin-top: 0; }
+.sv-menu-row:hover, .sv-menu-row:focus-visible { background-color: rgb(247 247 247 / .08); }
+.sv-menu-field input {
+  width: 100%; height: 100%; border: 0; outline: none; background: transparent; color: #f7f7f7;
+  font: inherit; text-align: center; padding: 0;
+}
+.sv-menu-field input.invalid { color: #ff8a80; }
+.sv-tooltip {
+  position: fixed; z-index: 1001; max-width: min(360px, calc(100vw - 8px)); padding: 6px 8px; pointer-events: none;
+  border: 1px solid #858587; background: #101010; color: #f7f7f7;
+  font: 17px/1.25 Arial, "Liberation Sans", Arimo, Helvetica, sans-serif;
+}
+.sv-edit {
+  position: fixed; z-index: 999; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: #101010; color: #f7f7f7; text-align: center; outline: 1px solid #54d2c8;
+  font-family: Arial, "Liberation Sans", Arimo, Helvetica, sans-serif;
+}
+.status { margin: 8px 0 0; color: #aeb4b4; font: 13px/1.4 Arial, sans-serif; text-align: center; }
