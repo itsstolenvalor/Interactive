@@ -9,13 +9,8 @@ const instrument = $("instrument");
 const controls = $("controls");
 const W = 1141, H = 446;
 context.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-// The dial-plate sheets are under 1.5 KB each, so they ship inline instead of as two requests.
-// Layer entries: [sheet x, sheet y, width, height, panel x, panel y].
+// Native layout: sprite sheet entries as [sheet x, sheet y, width, height, panel x, panel y].
 const layerData = {"light":{"holdPlate":[0,0,15,34,131.5,308],"releasePlate":[15,0,26,32,353.5,312.5]},"dark":{"holdPlate":[0,0,16,34,131,308],"releasePlate":[16,0,26,33,353.5,312]}};
-const layerSheets = {
-  light: "data:image/webp;base64,UklGRswDAABXRUJQVlA4TL8DAAAvKEAIEAfDoJEkKX1owL88VMAWnwgGbSM5yn0h8PwJPoW2ZtC2jaDsMDx/ek9imuf/DQ7H/TeMAzBzzm/NnOtZAABWGiARiWjFAABKkYBIlABKAPEvJCJRWimSJBGttCKSP9AKJDVCshrTaaUVkyUtCHzFpFD+3Zlzfmu/Ptv51DBQtLY9bpywQ2whYYwTDwkhadIEY8TiIRqiEM1StWabtfve3v9dSGK7g++L6L8Dt5EUqRqqp2np7hMHt974q0dPnj1/9vThVf/jOQBP0pF2PSnU7PzZXwcfvc9333n54vnjh9eXvLjEzcMnz3t4nvd0Fobg+svPPp9fPOs+/fD997JP2j+ubhLxg0z2iBEsnOk0V1/V02Z7dP1g8fEHoryt/7i8wfWF06vlrEeSg2FAu1xM540+2r6+f+eL80vN7Xk4eIvrhzcJLADoTnftao5vOtO++eHPy/7cWYdz9N4xqQK0MNE1ul0vF8u2+XY9L1p71wFnvmcSAXTWwSLm2DVcL1e3b31dV3nme3e2O/W81/vz/hx0ZNLElkSg2XxaDyuOcut3DhvveuLvGx3SGARWk4Mhq2FZj/zd40DeRgbOHQFETkw3s+loWAWQ1llnsE+IQGrUbMlGYzGri6oYlqOK1sMdvzrZ/967SA7WMDmTZDOdlEDFohqVIY60u9eHkHQWSOKuCS7kSgCoqyI4A/zi7G9pizOWHeNOTS7HdVGqqhyigrK7rf2Z3PSeIGGDmSQXeVKQJVTFgpWxxBGOzd+WWsNgYMwtpqMEAEhp3aE1m91pyrRIDARXk3GhSHBYsFQw3NJ22P5tqemoyYTnk0oBBYchkkra3VHExkcQEU3il+NaRcgSChAw/N78ZCxPf/WOQGd0k37l6bgQShZQBCSYGduFANzvvCXZ/W0Gi8lQAkFLqSQEYXh4ZPR2c7w/23tSd62OuhrXRYQoJAVA5B2NDp4uUERLoAHnk1LIPLCiQE5BmoDOsHPHoQC2sQ3rWT3KBSVyKCEzmVMEFzXB6d67FmjWq/hjlYKkQi4JipyiI3WnA6xP3LpZLRfTupI5BAuI1ATz5J/xHfXxfme9Q8P1cj4dDwslcpFFExmTROJouDlx3jqsV1jMxnVALiTJHAMBBlPJbx7Uh2537ID1gvNpPaoKJfNMZhQDZvlAUon4scBApIXDCvPppB6VSqYPOmBQQrLQXaOTo3UAsJwx8LCslECWk8Gi5gotNH6i7pIEsJhP6sCFVGLALBFCUslSkx0Pjf2bvP0fElyaJf8nCAA=",
-  dark: "data:image/webp;base64,UklGRn4EAABXRUJQVlA4THEEAAAvKUAIEM8GoY0kSZKjZ+8DcvwRTicNCZEkOZLkUbOCyfHHdy8SQhtJkiRH7cvk+AO8zfmP/5+/gVQqlTNcvt8vOZqn4zhSCUkIRFxzzY1KpaKESiKEEIlhGIkQwwExjAfFAUeIpOHJcOTAcCQvZl4IZjAGxjA0w8AYgThCsiAiBBIMIkJQBqIJRAQSbAybxWsGJlzz/v4zNMPMmtM5vxP8/7l4//8Mf++3n++b5yTBmNlzBAkhJGJBQhCTAyMog+PCWMwY+/+zzd3PYMz8fr8qj4gzbDZmDMZl4/Mcdy6+xIUUL1wSUUna+D/BMLY5T3o/3Th3HtmlO1+dYqXL5/32/X6pnM7zfvr7vPU8fL2egnLuGChq27ZGTuo4FRw2/LNM/iEfbHD3bJZAQ1PvkLp7U/9ruLQ41B13d3d3dw4n+bIXh/C+Ef134DaSIs10UQ/s4ScOPuSwwwcP4TAcOfSIYTxqsGcsyI7jkD347S+//fD8RTcdfUDf/gMwENedecntO59947NPv/jk8zee23Gb8QjSgh3H+0988POv37906VmH9u83APjj77dv3XjPjheffw67Pv73n788QwK0qmFnffjl9vNPvxgH9us/4M/fv3lzy33leOGVtz56/6vvDJVXJZj/1Dt7Fm/gDRfdOKiP8/Y/8/L2F1/YvfnpvfOOwbGmNi0A4djH92674Iz112/YeN5BHSdcM+uR+7fuuPuBBekpHjoM1WblmKVTHr3j/HPPPufcC++92QKue8FdmzdNXWlNL12tYBZPX3jB5Zfdsvm1H181Hq2MXbKwBDzUO1QOjmk0Z9qiTftef+/rn6wR8NThk0Yqr4rKVxCX9UyZcefDDz25f+67hmKELu2yykGdrinI1VdNmTh7Jh6bszJWH4UvTmCIyvVCdKCsTOJo1ow8QpLZKoYQqh5g62foqtaosT1T4pxRmtBC/EZTCAOKXhcFoKIrh7ejmEmUpIk1QUtCqzrwULuNhKvS6HRcFCMBidQi8BsOhOg7auVAZLLu6iuiPKmYjMViDZoBwk61k9QQMiOTNImRKyUtWn5oHWiorM6VICtRxAVjqFSGk6Rs0gSeDkLSCZQW42LVA5GLbYQloHyL1FrvRaqHFFWoun7YDPwq1FS3k9HLYpYeAJDDAurkmpbhiYZe/TuULGUeRwCgioX+ZTXDZql+bQWOYDKCcd5WmZWiGr6DBJ00gaHyDsiYpO2ipFxTDupfSymBaRiQCqSMGp0UsbqVOQiA6uePzG/azpNLQ6GzmTCNiXwZUKj9vZDQ+SHEdLZIfTrN2J6CQqFW1SD9QNY0pWyD4sQxSxO2u5fGy3qQgySLWG9h19qu0J7WgNrJzI1Ix3QX0fJ4mbq/0FZonR+s8tlkaMRYcWRKjme8YnI7Zw1FyVaILjZtCCOgobgMVe5eNlnfS6pnAOr7RiA+AAPSVevktRPitkI9MxHShW6NbQlpnLE1Hd+Tqw5J1kpo1Q7AECBKTVL1x+llgqwRSdvL/O//TwIA",
-};
 // Native order. Each division keeps its displayed label beside its duration.
 const divisions = [
   ["1/64T", 1/24], ["1/64", 1/16], ["1/32T", 1/12],
@@ -547,8 +542,8 @@ bindAppearance(button("theme", "Appearance", "Changes the theme or accent color.
 refresh();
 startPreview(instrument, {
   sources: {
-    light: ["assets/light-base.webp", layerSheets.light],
-    dark: ["assets/dark-base.webp", layerSheets.dark],
+    light: ["assets/light-base.webp", "assets/light-layers.webp"],
+    dark: ["assets/dark-base.webp", "assets/dark-layers.webp"],
   },
   layers: layerData,
   prepare: prepareSyncIcons,
