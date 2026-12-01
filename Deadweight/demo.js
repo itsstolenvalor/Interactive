@@ -245,6 +245,8 @@ function paintPresetBrowser(ctx, o) {
   drawIcon(ctx, icons.next, rect(next.x + 7, next.y + 5, 10, 6));
   drawIcon(ctx, icons.load, R.sizeKeepingCentre(load, 18, 18));
   drawIcon(ctx, icons.save, R.sizeKeepingCentre(save, 18, 18));
+  // The factory state's name, as the plug-in shows it on first open; the demo has no other presets.
+  drawText(ctx, "Init Patch", R.reduced(select, 10, 0), 17, materials.accent);
 }
 
 // Sync notes beside each dial.

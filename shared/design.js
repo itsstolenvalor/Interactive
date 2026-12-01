@@ -774,7 +774,7 @@ class Editor {
       this.layers[this.layers.length - 1].after(layer);
       this.layers.push(layer);
     }
-    this.contexts = this.layers.map((c, i) => c.getContext("2d", { alpha: i > 0 }));
+    this.contexts = this.layers.map((c) => c.getContext("2d"));
     this.controls = root.querySelector(".controls");
     this.backgroundKey = "";
     this.layerDirty = true;
@@ -832,9 +832,10 @@ class Editor {
     const s = cw / this.width;
     const key = cw + "x" + ch + ":" + this.staticKey();
     if (key !== this.backgroundKey) {
+      // Outside the metal frame stays transparent: the page shows through, not the plug-in's window.
+      background.setTransform(1, 0, 0, 1, 0, 0);
+      background.clearRect(0, 0, cw, ch);
       background.setTransform(s, 0, 0, s, 0, 0);
-      background.fillStyle = Colour.css(sv.ink);
-      background.fillRect(0, 0, this.width, this.height);
       this.paintStatic(background);
       this.backgroundKey = key;
       this.layerDirty = true;
@@ -870,10 +871,12 @@ class Editor {
     }
   }
   // The three layers flattened into one canvas, for tests and screenshots.
-  snapshot() {
+  // window: fill behind with the plug-in window's ink, as the plug-in's own snapshots show it.
+  snapshot(window = false) {
     const out = document.createElement("canvas");
     out.width = this.canvas.width; out.height = this.canvas.height;
     const g = out.getContext("2d");
+    if (window) { g.fillStyle = Colour.css(sv.ink); g.fillRect(0, 0, out.width, out.height); }
     for (const layer of this.layers) g.drawImage(layer, 0, 0);
     return out;
   }

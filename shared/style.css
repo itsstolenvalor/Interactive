@@ -5,7 +5,7 @@ html, body { margin: 0; background: transparent; }
 .demo { width: min(100%, var(--max-width, 1280px)); margin-inline: auto; }
 .instrument { position: relative; aspect-ratio: var(--aspect); user-select: none; -webkit-user-select: none; }
 .instrument canvas, .instrument .controls { position: absolute; inset: 0; width: 100%; height: 100%; }
-.instrument canvas { display: block; border-radius: calc(var(--scale, 1) * 40px); }
+.instrument canvas { display: block; }
 .hotspot {
   position: absolute; margin: 0; padding: 0; border: 0; background: transparent; color: transparent;
   appearance: none; cursor: pointer; touch-action: manipulation; border-radius: 4px; outline: none;
