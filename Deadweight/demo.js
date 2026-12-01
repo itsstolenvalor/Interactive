@@ -2,15 +2,20 @@
 
 // Deadweight browser preview. Native WebP artwork and Canvas dial indents;
 // graphs and changing control states are drawn over it. No audio is processed.
-const $ = (id) => document.getElementById(id);
+// Shared helpers live in ../shared/preview.js.
 const canvas = $("panel");
-const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+const context = canvas.getContext("2d", { alpha: false });
 const instrument = $("instrument");
 const controls = $("controls");
-const nativePresets = $("presets");
 const W = 1141, H = 446;
 context.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-const colorDefault = "#54d2c8";
+// The dial-plate sheets are under 1.5 KB each, so they ship inline instead of as two requests.
+// Layer entries: [sheet x, sheet y, width, height, panel x, panel y].
+const layerData = {"light":{"holdPlate":[0,0,15,34,131.5,308],"releasePlate":[15,0,26,32,353.5,312.5]},"dark":{"holdPlate":[0,0,16,34,131,308],"releasePlate":[16,0,26,33,353.5,312]}};
+const layerSheets = {
+  light: "data:image/webp;base64,UklGRswDAABXRUJQVlA4TL8DAAAvKEAIEAfDoJEkKX1owL88VMAWnwgGbSM5yn0h8PwJPoW2ZtC2jaDsMDx/ek9imuf/DQ7H/TeMAzBzzm/NnOtZAABWGiARiWjFAABKkYBIlABKAPEvJCJRWimSJBGttCKSP9AKJDVCshrTaaUVkyUtCHzFpFD+3Zlzfmu/Ptv51DBQtLY9bpywQ2whYYwTDwkhadIEY8TiIRqiEM1StWabtfve3v9dSGK7g++L6L8Dt5EUqRqqp2np7hMHt974q0dPnj1/9vThVf/jOQBP0pF2PSnU7PzZXwcfvc9333n54vnjh9eXvLjEzcMnz3t4nvd0Fobg+svPPp9fPOs+/fD997JP2j+ubhLxg0z2iBEsnOk0V1/V02Z7dP1g8fEHoryt/7i8wfWF06vlrEeSg2FAu1xM540+2r6+f+eL80vN7Xk4eIvrhzcJLADoTnftao5vOtO++eHPy/7cWYdz9N4xqQK0MNE1ul0vF8u2+XY9L1p71wFnvmcSAXTWwSLm2DVcL1e3b31dV3nme3e2O/W81/vz/hx0ZNLElkSg2XxaDyuOcut3DhvveuLvGx3SGARWk4Mhq2FZj/zd40DeRgbOHQFETkw3s+loWAWQ1llnsE+IQGrUbMlGYzGri6oYlqOK1sMdvzrZ/967SA7WMDmTZDOdlEDFohqVIY60u9eHkHQWSOKuCS7kSgCoqyI4A/zi7G9pizOWHeNOTS7HdVGqqhyigrK7rf2Z3PSeIGGDmSQXeVKQJVTFgpWxxBGOzd+WWsNgYMwtpqMEAEhp3aE1m91pyrRIDARXk3GhSHBYsFQw3NJ22P5tqemoyYTnk0oBBYchkkra3VHExkcQEU3il+NaRcgSChAw/N78ZCxPf/WOQGd0k37l6bgQShZQBCSYGduFANzvvCXZ/W0Gi8lQAkFLqSQEYXh4ZPR2c7w/23tSd62OuhrXRYQoJAVA5B2NDp4uUERLoAHnk1LIPLCiQE5BmoDOsHPHoQC2sQ3rWT3KBSVyKCEzmVMEFzXB6d67FmjWq/hjlYKkQi4JipyiI3WnA6xP3LpZLRfTupI5BAuI1ATz5J/xHfXxfme9Q8P1cj4dDwslcpFFExmTROJouDlx3jqsV1jMxnVALiTJHAMBBlPJbx7Uh2537ID1gvNpPaoKJfNMZhQDZvlAUon4scBApIXDCvPppB6VSqYPOmBQQrLQXaOTo3UAsJwx8LCslECWk8Gi5gotNH6i7pIEsJhP6sCFVGLALBFCUslSkx0Pjf2bvP0fElyaJf8nCAA=",
+  dark: "data:image/webp;base64,UklGRn4EAABXRUJQVlA4THEEAAAvKUAIEM8GoY0kSZKjZ+8DcvwRTicNCZEkOZLkUbOCyfHHdy8SQhtJkiRH7cvk+AO8zfmP/5+/gVQqlTNcvt8vOZqn4zhSCUkIRFxzzY1KpaKESiKEEIlhGIkQwwExjAfFAUeIpOHJcOTAcCQvZl4IZjAGxjA0w8AYgThCsiAiBBIMIkJQBqIJRAQSbAybxWsGJlzz/v4zNMPMmtM5vxP8/7l4//8Mf++3n++b5yTBmNlzBAkhJGJBQhCTAyMog+PCWMwY+/+zzd3PYMz8fr8qj4gzbDZmDMZl4/Mcdy6+xIUUL1wSUUna+D/BMLY5T3o/3Th3HtmlO1+dYqXL5/32/X6pnM7zfvr7vPU8fL2egnLuGChq27ZGTuo4FRw2/LNM/iEfbHD3bJZAQ1PvkLp7U/9ruLQ41B13d3d3dw4n+bIXh/C+Ef134DaSIs10UQ/s4ScOPuSwwwcP4TAcOfSIYTxqsGcsyI7jkD347S+//fD8RTcdfUDf/gMwENedecntO59947NPv/jk8zee23Gb8QjSgh3H+0988POv37906VmH9u83APjj77dv3XjPjheffw67Pv73n788QwK0qmFnffjl9vNPvxgH9us/4M/fv3lzy33leOGVtz56/6vvDJVXJZj/1Dt7Fm/gDRfdOKiP8/Y/8/L2F1/YvfnpvfOOwbGmNi0A4djH92674Iz112/YeN5BHSdcM+uR+7fuuPuBBekpHjoM1WblmKVTHr3j/HPPPufcC++92QKue8FdmzdNXWlNL12tYBZPX3jB5Zfdsvm1H181Hq2MXbKwBDzUO1QOjmk0Z9qiTftef+/rn6wR8NThk0Yqr4rKVxCX9UyZcefDDz25f+67hmKELu2yykGdrinI1VdNmTh7Jh6bszJWH4UvTmCIyvVCdKCsTOJo1ow8QpLZKoYQqh5g62foqtaosT1T4pxRmtBC/EZTCAOKXhcFoKIrh7ejmEmUpIk1QUtCqzrwULuNhKvS6HRcFCMBidQi8BsOhOg7auVAZLLu6iuiPKmYjMViDZoBwk61k9QQMiOTNImRKyUtWn5oHWiorM6VICtRxAVjqFSGk6Rs0gSeDkLSCZQW42LVA5GLbYQloHyL1FrvRaqHFFWoun7YDPwq1FS3k9HLYpYeAJDDAurkmpbhiYZe/TuULGUeRwCgioX+ZTXDZql+bQWOYDKCcd5WmZWiGr6DBJ00gaHyDsiYpO2ipFxTDupfSymBaRiQCqSMGp0UsbqVOQiA6uePzG/azpNLQ6GzmTCNiXwZUKj9vZDQ+SHEdLZIfTrN2J6CQqFW1SD9QNY0pWyD4sQxSxO2u5fGy3qQgySLWG9h19qu0J7WgNrJzI1Ix3QX0fJ4mbq/0FZonR+s8tlkaMRYcWRKjme8YnI7Zw1FyVaILjZtCCOgobgMVe5eNlnfS6pnAOr7RiA+AAPSVevktRPitkI9MxHShW6NbQlpnLE1Hd+Tqw5J1kpo1Q7AECBKTVL1x+llgqwRSdvL/O//TwIA",
+};
 // Native order. Each division keeps its displayed label beside its duration.
 const divisions = [
   ["1/64T", 1/24], ["1/64", 1/16], ["1/32T", 1/12],
@@ -36,8 +41,6 @@ const ranges = { lookahead: [0, 10, .1, .09], threshold: [-72, 0, .5, .57], redu
 const dialLabels = { hold: "Hold", release: "Release", lookahead: "Lookahead", threshold: "Threshold", reduction: "Reduction" };
 const bounds = {
   shape: [47, 112, 388, 122],
-  presets: [137, 80, 215, 22], previous: [352, 80, 18, 10], next: [352, 90, 18, 11],
-  open: [378, 80, 27, 22], save: [406, 80, 27, 22],
   "dial-hold": [92, 299, 86, 85], "value-hold": [104, 386, 62, 16], "hold-sync": [178, 282, 27, 29],
   "dial-release": [303, 299, 86, 85], "value-release": [315, 386, 62, 16], "release-sync": [389, 282, 27, 29],
   midi: [571, 81, 52, 23], audio: [623, 81, 52, 23], listen: [687, 79, 26, 27],
@@ -51,13 +54,9 @@ const tips = {
   lookahead: "Moves ducking earlier relative to sidechain audio.", threshold: "Sets the level at which sidechain audio triggers ducking.",
   reduction: "Sets the amount of gain reduction.",
 };
-const themeFiles = { light: "assets/light-base.webp", dark: "assets/dark-base.webp" };
-const sprites = {}, buttons = {}, dials = {}, readouts = {};
+const buttons = {}, dials = {}, readouts = {};
 let state = { ...defaults, points: [] };
-let dark = false, accent = colorDefault, edited = false;
-let popupAnchor, renderPending = false, themeRequest = 0;
-const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
-const round = (value, places = 0) => Number(value.toFixed(places));
+let renderPending = false;
 const isTiming = (id) => Object.hasOwn(timing, id);
 const synced = (id) => state[id + "Synced"];
 const keyOf = (id) => isTiming(id) ? id + (synced(id) ? "Division" : "Free") : id;
@@ -68,70 +67,6 @@ function format(id, value = state[keyOf(id)]) {
   if (id === "reduction" && value === -60) return "−inf dB";
   return value.toFixed(1) + (id === "lookahead" ? " ms" : " dB");
 }
-
-// Add the same style of custom popup as StepDelay without requiring HTML/CSS edits.
-const popup = document.createElement("div");
-popup.id = "dw-popup";
-popup.hidden = true;
-popup.setAttribute("role", "group");
-popup.setAttribute("aria-label", "Control options");
-document.body.append(popup);
-const status = document.createElement("p");
-status.id = "dw-status";
-status.hidden = true;
-status.setAttribute("role", "status");
-document.body.append(status);
-nativePresets.hidden = true;
-nativePresets.disabled = true;
-const style = document.createElement("style");
-style.textContent = `
-  /* Match the existing StepDelay popup and control styling. */
-  #dw-popup {
-    position: fixed;
-    z-index: 900;
-    box-sizing: border-box;
-    min-width: 132px;
-    max-width: calc(100% - 16px);
-    max-height: min(360px, calc(100dvh - 16px));
-    overflow-y: auto;
-    padding: 4px;
-    border: 1px solid #626466;
-    border-radius: 7px;
-    background: #202123;
-    color: #f2f3f3;
-    font: 100%/1.4 "Segoe UI", Arial, sans-serif;
-    box-shadow: 0 8px 22px #0008;
-  }
-  #dw-popup[hidden], #dw-status[hidden] { display: none !important; }
-  #dw-popup button, #dw-popup input {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 34px;
-    padding: 5px 10px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-  }
-  #dw-popup button { cursor: pointer; }
-  #dw-popup input { background: #151617; border: 1px solid #555; }
-  #dw-popup button:hover, #dw-popup button:focus-visible { background: #393c3f; }
-  #dw-popup button[aria-pressed="true"] { color: #a7eee8; }
-  #dw-popup form { min-width: 148px; padding: 4px; }
-  #dw-popup form label { display: block; margin-bottom: 6px; }
-  #dw-popup :focus-visible { outline: 2px solid #54d2c8; outline-offset: 2px; }
-  #dw-status { position: fixed; bottom: 4px; left: 8px; right: 8px; margin: 0; color: #f2f3f3; background: #202123; padding: 5px; font: .875rem/1.4 "Segoe UI", Arial, sans-serif; }
-  .hotspot { border-radius: 5px; touch-action: manipulation; }
-  .hotspot[role="slider"], .hotspot.shape { touch-action: none; }
-  .hotspot.round { border-radius: 50%; }
-  .hotspot:disabled { pointer-events: none; }
-  .hotspot:not(:disabled):hover { background: rgb(255 255 255 / .06); }
-  .hotspot:active { background: rgb(0 0 0 / .12); }
-`;
-document.head.append(style);
 
 function fill(x, y, w, h, color) {
   context.fillStyle = color;
@@ -189,20 +124,21 @@ function holdFraction() {
 function drawShape() {
   const [x, y, w, h] = bounds.shape;
   const bg = context.createLinearGradient(0, y, 0, y + h);
-  bg.addColorStop(0, dark ? "#2a2b2c" : "#f0eded");
-  bg.addColorStop(1, dark ? "#1c1d1e" : "#eeebeb");
+  bg.addColorStop(0, theme.dark ? "#2a2b2c" : "#f0eded");
+  bg.addColorStop(1, theme.dark ? "#1c1d1e" : "#eeebeb");
   fill(x - 4, y - 4, w + 8, h + 8, bg);
-  grid(x, y, w, h, 8, 4, dark ? "#ffffff14" : "#00000012");
+  grid(x, y, w, h, 8, 4, theme.dark ? "#ffffff14" : "#00000012");
   const hold = holdFraction(), start = x + w * hold, span = w * (1 - hold);
   const path = [[x, y + h], ...Array.from({ length: 129 }, (_, i) => [start + span * i / 128, y + h * (1 - curve(i / 128))]), [x + w, y]];
-  trace([...path, [x + w, y + h]], "#54d2c823", 1, true);
-  trace(path, colorDefault, 1.5);
+  const accent = tint(colorDefault);
+  trace([...path, [x + w, y + h]], tint("#54d2c823"), 1, true);
+  trace(path, accent, 1.5);
   for (const [px, py] of [[0, 0], ...state.points, [1, 1]]) {
     context.beginPath();
     context.arc(start + span * px, y + h * (1 - py), 3.4, 0, Math.PI * 2);
-    context.fillStyle = dark ? "#262728" : "#f2efef";
+    context.fillStyle = theme.dark ? "#262728" : "#f2efef";
     context.fill();
-    context.strokeStyle = colorDefault;
+    context.strokeStyle = accent;
     context.stroke();
   }
 }
@@ -210,6 +146,7 @@ function drawShape() {
 const hits = [[.07, .075, .88], [.23, .042, .72], [.34, .10, .94], [.53, .053, .78], [.65, .085, .84], [.83, .043, .70], [.91, .065, .92]];
 function drawHistory() {
   const x = 501, w = 593, top = 106, lower = 258, h = 122;
+  const accent = tint(colorDefault);
   const shade = context.createLinearGradient(0, top, 0, lower + h);
   shade.addColorStop(0, "#2e2f30");
   shade.addColorStop(1, "#1a1b1c");
@@ -247,12 +184,12 @@ function drawHistory() {
     history.push([x + i, top + h * (1 - clamp((72 + 20 * Math.log10(Math.max(.00025, peak))) / 72, 0, 1))]);
   }
   if (state.audio) {
-    trace([[x, top + h], ...history, [x + w, top + h]], state.listening ? "#54d2c8" : "#96999a", 1, true);
+    trace([[x, top + h], ...history, [x + w, top + h]], state.listening ? accent : "#96999a", 1, true);
     context.save();
     context.beginPath();
     context.rect(x, top, w, thresholdY - top);
     context.clip();
-    trace([[x, top + h], ...history, [x + w, top + h]], colorDefault, 1, true);
+    trace([[x, top + h], ...history, [x + w, top + h]], accent, 1, true);
     context.restore();
   } else {
     for (const [start, len] of hits) {
@@ -260,21 +197,19 @@ function drawHistory() {
       if (left >= 1)
         continue;
       for (const offset of [0, 18, 35].slice(0, 1 + Math.round(start * 8) % 3)) {
-        fill(x + left * w, top + 88 - offset, (end - left) * w, 4, colorDefault);
+        fill(x + left * w, top + 88 - offset, (end - left) * w, 4, accent);
       }
     }
   }
-  trace(gain, colorDefault, 1.5);
+  trace(gain, accent, 1.5);
 }
 
 // Copy a rectangle from the native theme at logical panel coordinates.
 function patch(image, source, destination = source) {
   const [x, y, w, h] = source;
-  const sx = image.naturalWidth / W, sy = image.naturalHeight / H;
+  const sx = widthOf(image) / W, sy = heightOf(image) / H;
   context.drawImage(image, x * sx, y * sy, w * sx, h * sy, ...destination);
 }
-
-// Stretch a clean vertical strip through a readout without painting over its bezel.
 
 function drawTrigger(image) {
   if (!state.audio) {
@@ -291,60 +226,66 @@ function drawTrigger(image) {
 }
 
 // Recolor the original antialiased note, not a replacement font glyph.
-// The native PNG supplies the exact shape and the surrounding panel gradient.
-const syncCache = new Map();
-function drawSyncIcon(id) {
-  if (!synced(id)) return;
-  const [x, y, w, h] = id === "hold" ? [181, 287, 22, 21] : [391, 287, 22, 21];
-  const sx = canvas.width / W, sy = canvas.height / H;
-  const left = Math.round(x * sx), top = Math.round(y * sy);
-  const width = Math.round((x + w) * sx) - left;
-  const height = Math.round((y + h) * sy) - top;
-  const cacheKey = (dark ? "dark" : "light") + ":" + id;
-  if (syncCache.has(cacheKey)) {
-    const cached = syncCache.get(cacheKey);
-    if (cached) context.putImageData(cached, left, top);
-    return;
-  }
-  let region;
-  try {
-    region = context.getImageData(left, top, width, height);
-  } catch (error) {
-    // Keep the native artwork unchanged if local-file canvas readback is blocked.
-    if (error.name !== "SecurityError") throw error;
-    return;
-  }
-  const pixels = region.data;
+// The native artwork supplies the exact shape and the surrounding panel gradient.
+// Each theme and accent is prepared once when it loads, never read back from the panel.
+const syncIconRects = { hold: [181, 287, 22, 21], release: [391, 287, 22, 21] };
+function prepareSyncIcons(assets, raw, name, target) {
+  assets.syncIcons = {};
+  const base = raw.base;
+  const sx = widthOf(base) / W, sy = heightOf(base) / H;
   const luminance = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
-  const contrast = new Float32Array(width * height);
-  const backgrounds = new Float32Array(width * height * 3);
-  let peak = 0;
-  for (let row = 0; row < height; row++) {
-    const first = row * width * 4, last = first + (width - 1) * 4;
-    for (let col = 0; col < width; col++) {
-      const index = row * width + col, offset = index * 4;
-      const fraction = col / Math.max(1, width - 1);
-      const bg = backgrounds.subarray(index * 3, index * 3 + 3);
-      for (let c = 0; c < 3; c++)
-        bg[c] = pixels[first + c] + (pixels[last + c] - pixels[first + c]) * fraction;
-      const delta = luminance(pixels[offset], pixels[offset + 1], pixels[offset + 2]) - luminance(...bg);
-      // Light artwork has a dark note; dark artwork has a light note.
-      contrast[index] = Math.max(0, dark ? delta : -delta);
-      peak = Math.max(peak, contrast[index]);
+  for (const [id, [x, y, w, h]] of Object.entries(syncIconRects)) {
+    const left = Math.round(x * sx), top = Math.round(y * sy);
+    const width = Math.round((x + w) * sx) - left;
+    const height = Math.round((y + h) * sy) - top;
+    const scratch = document.createElement("canvas");
+    scratch.width = width;
+    scratch.height = height;
+    const scratchContext = scratch.getContext("2d", { willReadFrequently: true });
+    scratchContext.drawImage(base, left, top, width, height, 0, 0, width, height);
+    let region;
+    try {
+      region = scratchContext.getImageData(0, 0, width, height);
+    } catch (error) {
+      // Keep the native artwork unchanged if local-file canvas readback is blocked.
+      if (error.name !== "SecurityError") throw error;
+      return;
     }
-  }
-  if (peak < 20) { syncCache.set(cacheKey, null); return; }
-  const target = [84, 210, 200]; // Default accent; customAccent() handles user colors.
-  for (let index = 0; index < contrast.length; index++) {
-    if (contrast[index] <= 2) continue;
-    const coverage = clamp(contrast[index] / peak, 0, 1);
-    for (let c = 0; c < 3; c++) {
-      const bg = backgrounds[index * 3 + c];
-      pixels[index * 4 + c] = bg + (target[c] - bg) * coverage;
+    const pixels = region.data;
+    const contrast = new Float32Array(width * height);
+    const backgrounds = new Float32Array(width * height * 3);
+    let peak = 0;
+    for (let row = 0; row < height; row++) {
+      const first = row * width * 4, last = first + (width - 1) * 4;
+      for (let col = 0; col < width; col++) {
+        const index = row * width + col, offset = index * 4;
+        const fraction = col / Math.max(1, width - 1);
+        const bg = backgrounds.subarray(index * 3, index * 3 + 3);
+        for (let c = 0; c < 3; c++)
+          bg[c] = pixels[first + c] + (pixels[last + c] - pixels[first + c]) * fraction;
+        const delta = luminance(pixels[offset], pixels[offset + 1], pixels[offset + 2]) - luminance(...bg);
+        // Light artwork has a dark note; dark artwork has a light note.
+        contrast[index] = Math.max(0, name === "dark" ? delta : -delta);
+        peak = Math.max(peak, contrast[index]);
+      }
     }
+    if (peak < 20) continue;
+    for (let index = 0; index < contrast.length; index++) {
+      if (contrast[index] <= 2) continue;
+      const coverage = clamp(contrast[index] / peak, 0, 1);
+      for (let c = 0; c < 3; c++) {
+        const bg = backgrounds[index * 3 + c];
+        pixels[index * 4 + c] = bg + (target[c] - bg) * coverage;
+      }
+    }
+    scratchContext.putImageData(region, 0, 0);
+    assets.syncIcons[id] = { image: scratch, rect: [left / sx, top / sy, width / sx, height / sy] };
   }
-  syncCache.set(cacheKey, region);
-  context.putImageData(region, left, top);
+}
+
+function drawSyncIcon(set, id) {
+  const icon = synced(id) && set.syncIcons?.[id];
+  if (icon) context.drawImage(icon.image, ...icon.rect);
 }
 
 function drawTiming(set, id) {
@@ -358,21 +299,21 @@ function drawTiming(set, id) {
   context.save();
   context.translate(x, y);
   context.rotate(originalAngle + (unit - scale(knob.original)) * Math.PI * 1.52);
-  context.strokeStyle = dark ? colorDefault : "#326a64";
+  context.strokeStyle = tint(theme.dark ? colorDefault : "#326a64");
   context.lineWidth = 2.5;
   context.beginPath();
   context.moveTo(0, -33);
   context.lineTo(0, -21);
   context.stroke();
   context.restore();
-  const text = dark ? "#f4f4f4" : "#161719";
+  const text = theme.dark ? "#f4f4f4" : "#161719";
   paintReadout(format(id), x + .5, 399, text);
-  drawSyncIcon(id);
+  drawSyncIcon(set, id);
 }
 
 function render() {
   renderPending = false;
-  const set = sprites[dark ? "dark" : "light"]?.loaded;
+  const set = theme.assets;
   if (!set) return;
   const image = set.base;
   context.drawImage(image, 0, 0, W, H);
@@ -381,12 +322,10 @@ function render() {
   drawHistory();
   curveNodes = null;
   for (const id of Object.keys(timing)) drawTiming(set, id);
-  paintReadout(factory[0].name, edited ? 240 : 245, 94.5, colorDefault);
-  if (edited) paintReadout("*", 341, 94.5, colorDefault);
   drawTrigger(image);
   if (state.listening) {
     // Highlight the native headphone control, without replacing its icon.
-    context.strokeStyle = colorDefault;
+    context.strokeStyle = tint(colorDefault);
     context.lineWidth = 1.4;
     context.beginPath();
     context.roundRect(689.5, 82.5, 20, 19, 5);
@@ -397,9 +336,8 @@ function render() {
   }
   for (let i = 1; i <= 4; i++) {
     const x = 692 + (i - 1) * 70;
-    paintReadout(i === 1 ? "1 BAR" : i + " BARS", x, 394.5, state.bars === i ? colorDefault : "#f7f7f7", 9.8);
+    paintReadout(i === 1 ? "1 BAR" : i + " BARS", x, 394.5, state.bars === i ? tint(colorDefault) : "#f7f7f7", 9.8);
   }
-  customAccent();
   canvas.hidden = false;
   document.querySelector(".poster").hidden = true;
 }
@@ -436,11 +374,6 @@ function commit(key, value) {
   refresh();
 }
 
-function announce(message) {
-  status.textContent = message;
-  status.hidden = !message;
-}
-
 function hotspot(id, label, tip, rect) {
   const target = document.createElement("button");
   target.type = "button";
@@ -466,89 +399,6 @@ function button(id, label, tip, action, rect = bounds[id]) {
   if (action) target.addEventListener("click", action);
   buttons[id] = target;
   return target;
-}
-
-function customAccent() {
-  if (accent === colorDefault) return;
-  let frame;
-  try { frame = context.getImageData(0, 0, canvas.width, canvas.height); }
-  catch (error) {
-    if (error.name !== "SecurityError") throw error;
-    accent = colorDefault;
-    announce("Custom accent colors require an HTTP preview.");
-    return;
-  }
-  const target = accent.slice(1).match(/../g).map((channel) => parseInt(channel, 16));
-  const source = [84, 210, 200];
-  const pixels = frame.data;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-    const chroma = Math.min(g, b) - r;
-    if (chroma < 4 || Math.abs(g - b) > Math.max(20, chroma * .42)) continue;
-    const amount = chroma / 116;
-    for (let channel = 0; channel < 3; channel++) {
-      pixels[i + channel] += amount * (target[channel] - source[channel]);
-    }
-  }
-  context.putImageData(frame, 0, 0);
-}
-
-function closePopup(restore = false) {
-  popup.hidden = true;
-  popupAnchor?.setAttribute("aria-expanded", "false");
-  if (restore) popupAnchor?.focus({ preventScroll: true });
-  popupAnchor = undefined;
-}
-
-function openPopup(anchor, children, focus) {
-  if (popupAnchor === anchor) { closePopup(true); return; }
-  closePopup();
-  popup.replaceChildren(...children);
-  popupAnchor = anchor;
-  anchor.setAttribute("aria-expanded", "true");
-  popup.hidden = false;
-  const rect = anchor.getBoundingClientRect();
-  const x = clamp(rect.left, 8, Math.max(8, innerWidth - popup.offsetWidth - 8));
-  const above = rect.bottom + popup.offsetHeight + 8 > innerHeight && rect.top > innerHeight - rect.bottom;
-  const y = above ? rect.top - popup.offsetHeight - 4 : rect.bottom + 4;
-  popup.style.left = x + "px";
-  popup.style.top = clamp(y, 8, Math.max(8, innerHeight - popup.offsetHeight - 8)) + "px";
-  (focus ?? popup.querySelector("button, input"))?.focus({ preventScroll: true });
-}
-
-function choice(label, select, checked) {
-  const item = document.createElement("button");
-  item.type = "button";
-  item.textContent = label;
-  if (checked !== undefined) item.setAttribute("aria-pressed", checked);
-  item.addEventListener("click", () => { closePopup(true); select(); });
-  return item;
-}
-
-function field(label, value, submit) {
-  const form = document.createElement("form");
-  const caption = document.createElement("label");
-  caption.textContent = label;
-  const input = document.createElement("input");
-  input.type = "text";
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  input.value = value;
-  caption.append(input);
-  const apply = document.createElement("button");
-  apply.textContent = "Apply";
-  form.append(caption, apply);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    input.setCustomValidity("");
-    if (submit(input.value.trim())) closePopup(true);
-    else {
-      input.setCustomValidity("Enter a valid value.");
-      input.reportValidity();
-    }
-  });
-  input.addEventListener("input", () => input.setCustomValidity(""));
-  return { form, input };
 }
 
 function editValue(id, anchor) {
@@ -617,9 +467,6 @@ for (let i = 1; i <= 4; i++) {
   button("bar-" + i, i + (i === 1 ? " bar" : " bars"), "Sets the display to " + i + (i === 1 ? " bar." : " bars."), () => commit("bars", i));
 }
 
-button("open", "Load local preset (unavailable in demo)", "Loading local files is unavailable in the demo.", null).disabled = true;
-button("save", "Save preset (unavailable in demo)", "Saving files is unavailable in the demo.", null).disabled = true;
-
 const shape = hotspot("recovery-shape", "Recovery shape", "Defines how the signal recovers after Hold. Double-click to add a point; right-click to remove a point or reset curvature.", bounds.shape);
 shape.classList.add("shape");
 function shapePosition(event) {
@@ -660,14 +507,12 @@ shape.addEventListener("pointermove", event => {
   else if (index >= 0) {
     state.points[index][0] = clamp(t, (state.points[index - 1]?.[0] ?? 0) + .005, (state.points[index + 1]?.[0] ?? 1) - .005);
     state.points[index][1] = y;
-    edited = true;
   } else {
     const bend = clamp(shapeDrag.bend + (y - shapeDrag.y) * 2, -1, 1);
     if (left)
       left[2] = bend;
     else
       state.initialBend = bend;
-    edited = true;
   }
   refresh();
 });
@@ -678,7 +523,6 @@ shape.addEventListener("dblclick", event => {
     return;
   state.points.push([t, y, 0]);
   state.points.sort((a, b) => a[0] - b[0]);
-  edited = true;
   refresh();
 });
 shape.addEventListener("contextmenu", event => {
@@ -695,98 +539,18 @@ shape.addEventListener("contextmenu", event => {
     else
       state.initialBend = 0;
   }
-  edited = true;
   refresh();
 });
 
-function image(path) {
-  const poster = document.querySelector("#poster, .poster");
-  const resolved = window.svPreviewAssets?.[path] || new URL(path, document.baseURI).href;
-  if (poster && (poster.dataset.svAsset === path ||
-      (poster.src === resolved && (poster.crossOrigin === "anonymous" ||
-       new URL(resolved).origin === location.origin)))) {
-    return poster.decode().then(() => poster);
-  }
-  return new Promise((resolve, reject) => {
-    const asset = new Image();
-    if (location.protocol !== "file:") asset.crossOrigin = "anonymous";
-    asset.onload = () => resolve(asset);
-    asset.onerror = () => reject(new Error(path));
-    asset.src = resolved;
-  });
-}
+bindAppearance(button("theme", "Appearance", "Changes the theme or accent color.", null));
 
-function loadTheme(theme) {
-  if (sprites[theme]) return sprites[theme].ready;
-  const entry = sprites[theme] = {};
-  entry.ready = Promise.all([image(themeFiles[theme]), image("assets/" + theme + "-layers.webp")]).then(([base, sheet]) => {
-    entry.loaded = { base, sheet, layers: layerData[theme] };
-  }).catch((error) => {
-    delete sprites[theme];
-    throw error;
-  });
-  return entry.ready;
-}
-
-async function changeTheme(next) {
-  const request = ++themeRequest;
-  try {
-    await loadTheme(next ? "dark" : "light");
-    if (request !== themeRequest) return false;
-    dark = next;
-    refresh();
-    return true;
-  } catch {
-    if (request === themeRequest) announce("This theme could not be loaded.");
-    return false;
-  }
-}
-
-button("theme", "Appearance", "Changes the theme or accent color.", (event) => {
-  const color = field("Accent color", accent, (value) => {
-    if (!/^#?[a-f0-9]{6}$/i.test(value)) return false;
-    accent = ("#" + value.replace(/^#/, "")).toLowerCase();
-    refresh();
-    return true;
-  });
-  openPopup(event.currentTarget, [
-    choice(dark ? "Light theme" : "Dark theme", () => changeTheme(!dark)),
-    color.form,
-    choice("Reset appearance", () => { accent = colorDefault; changeTheme(false); refresh(); }),
-  ]);
-}).setAttribute("aria-haspopup", "true");
-
-document.addEventListener("pointerdown", (event) => {
-  if (popupAnchor && !popup.contains(event.target) && !popupAnchor.contains(event.target)) closePopup();
-});
-document.addEventListener("focusin", (event) => {
-  if (popupAnchor && event.target !== popupAnchor && !popup.contains(event.target)) closePopup();
-});
-document.addEventListener("keydown", (event) => {
-  if (!popupAnchor) return;
-  if (event.key === "Escape") { event.preventDefault(); closePopup(true); return; }
-  if (event.target.tagName === "INPUT" || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-  const items = [...popup.querySelectorAll("button, input")];
-  const current = items.indexOf(document.activeElement);
-  event.preventDefault();
-  items[(current + items.length + (event.key === "ArrowDown" ? 1 : -1)) % items.length]?.focus();
-});
-window.addEventListener("resize", () => closePopup());
-document.addEventListener("scroll", (event) => {
-  if (!popup.contains(event.target)) closePopup();
-}, true);
-window.addEventListener("blur", () => closePopup());
-
-instrument.inert = true;
-instrument.setAttribute("aria-busy", "true");
-state.points = factory[0].points.map(point => point.slice());
-state.initialBend = factory[0].bend;
 refresh();
-loadTheme("light").then(() => {
-  refresh();
-  instrument.inert = false;
-  instrument.setAttribute("aria-busy", "false");
-}).catch(() => {
-  instrument.setAttribute("aria-busy", "false");
-  announce("The interactive preview could not load.");
+startPreview(instrument, {
+  sources: {
+    light: ["assets/light-base.webp", layerSheets.light],
+    dark: ["assets/dark-base.webp", layerSheets.dark],
+  },
+  layers: layerData,
+  prepare: prepareSyncIcons,
+  onChange: refresh,
 });

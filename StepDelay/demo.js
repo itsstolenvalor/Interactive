@@ -1,13 +1,11 @@
 "use strict";
 
-const { bounds, factory, layers } = nativeData;
-const $ = (id) => document.getElementById(id);
+// StepDelay browser preview. Shared helpers live in ../shared/preview.js.
+const { bounds, layers } = nativeData;
 const canvas = $("panel");
-const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+const context = canvas.getContext("2d", { alpha: false });
 const instrument = $("instrument");
 const controls = $("controls");
-const popup = $("popup");
-const colorDefault = "#54d2c8";
 const modeLabels = ["Straight", "Triplet", "Dotted", "Unsynced"];
 const notes = [
   ["1/64", "1/32", "1/16", "1/8", "1/4", "1/2", "1/1"],
@@ -33,21 +31,13 @@ const dialLabels = {
   lowCut: "Low Cut", highCut: "High Cut", ducking: "Ducking", mix: "Dry/Wet",
   threshold: "Refresh threshold",
 };
-const sprites = {};
 const buttons = {};
 const dials = {};
 const readouts = {};
 let state = { ...defaults };
-let dark = false;
-let accent = colorDefault;
 let kill = false;
-const presetName = factory[0].name;
-let edited = false;
-let popupAnchor;
 let renderPending = false;
 
-const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
-const round = (value, places = 0) => Number(value.toFixed(places));
 const sideOf = (side) => side === "start" && state.firstEchoFollowsTime ? "interval" : side;
 const modeOf = (side) => state[sideOf(side) + "Mode"];
 const isTiming = (id) => id === "start" || id === "interval";
@@ -117,7 +107,7 @@ function drawDial(set, id, unit) {
   const lowerRow = id === "ducking" || id === "mix";
   const outerRadius = large ? 78 : lowerRow ? 48 : 49;
   const innerRadius = large ? 50 : lowerRow ? 31 : 32;
-  context.strokeStyle = dark ? colorDefault : "#326a64";
+  context.strokeStyle = tint(theme.dark ? colorDefault : "#326a64");
   context.lineWidth = large ? 4 : 3;
   context.beginPath();
   context.moveTo(0, -outerRadius);
@@ -132,7 +122,7 @@ function drawTiming(set, side, mode, value) {
   const legends = mode === 3 ? millisecondLegends : notes[mode];
   for (const [i, [x, y]] of timingLegendCenters.entries()) {
     const selected = mode === 3 ? Math.abs(value - timeStops[i]) < .001 : value === i;
-    paintReadout(legends[i], x + offset, y + (y === 458 ? 10 : 9), selected ? colorDefault : "#f7f7f7");
+    paintReadout(legends[i], x + offset, y + (y === 458 ? 10 : 9), selected ? tint(colorDefault) : "#f7f7f7");
   }
   const x = side === "interval" ? 650 : 249;
   paintReadout(modeLabels[mode].toUpperCase(), x, 515, "#f7f7f7");
@@ -150,7 +140,7 @@ function drawRefresh(set) {
   context.restore();
   context.save();
   context.translate(1217, 468);
-  context.rotate(unit * nativeData.refreshRotation[dark ? "dark" : "light"] * Math.PI / 180);
+  context.rotate(unit * nativeData.refreshRotation[theme.dark ? "dark" : "light"] * Math.PI / 180);
   patch(set, "refreshArrow");
   context.restore();
 }
@@ -167,34 +157,9 @@ function paintReadout(text, x, baseline, color, opacity = 1) {
   context.restore();
 }
 
-function customAccent() {
-  if (accent === colorDefault) return;
-  let frame;
-  try { frame = context.getImageData(0, 0, canvas.width, canvas.height); }
-  catch (error) {
-    if (error.name !== "SecurityError") throw error;
-    accent = colorDefault;
-    announce("Custom accent colors require an HTTP preview.");
-    return;
-  }
-  const target = accent.slice(1).match(/../g).map((channel) => parseInt(channel, 16));
-  const source = [84, 210, 200];
-  const pixels = frame.data;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-    const chroma = Math.min(g, b) - r;
-    if (chroma < 4 || Math.abs(g - b) > Math.max(20, chroma * .42)) continue;
-    const amount = chroma / 116;
-    for (let channel = 0; channel < 3; channel++) {
-      pixels[i + channel] += amount * (target[channel] - source[channel]);
-    }
-  }
-  context.putImageData(frame, 0, 0);
-}
-
 function render() {
   renderPending = false;
-  const set = sprites[dark ? "dark" : "light"]?.loaded;
+  const set = theme.assets;
   if (!set) return;
   context.drawImage(set.base, 0, 0);
   for (const side of ["start", "interval"]) {
@@ -216,7 +181,7 @@ function render() {
     patch(set, (state.single ? "spreadDisabled" : "spread") + state.widthSpread);
   }
   if (state.filter) patch(set, "filterOn");
-  const valueColor = dark ? "#f7f7f7" : "#101010";
+  const valueColor = theme.dark ? "#f7f7f7" : "#101010";
   for (const id of Object.keys(ranges)) {
     const filterDisabled = (id === "lowCut" || id === "highCut") && !state.filter;
     if (id === "threshold") {
@@ -228,9 +193,6 @@ function render() {
     const baseline = bounds["value-" + id][1] === 321 ? 339 : 546;
     paintReadout(format(id, state[id]), x, baseline, valueColor, filterDisabled ? .5 : 1);
   }
-  paintReadout(presetName, edited ? 553 : 560, 80, colorDefault);
-  if (edited) paintReadout("*", 704, 80, colorDefault);
-  customAccent();
   canvas.hidden = false;
   $("poster").hidden = true;
 }
@@ -274,7 +236,6 @@ function refresh() {
 function commit(key, value) {
   if (state[key] === value) return;
   state[key] = value;
-  if (key !== "mix" && key !== "threshold") edited = true;
   refresh();
 }
 
@@ -310,69 +271,6 @@ function button(id, label, action, rect = bounds[id]) {
   target.addEventListener("click", action);
   buttons[id] = target;
   return target;
-}
-
-function announce(message) {
-  $("status").textContent = message;
-  $("status").hidden = !message;
-}
-
-function closePopup(restore = false) {
-  popup.hidden = true;
-  popupAnchor?.setAttribute("aria-expanded", "false");
-  if (restore) popupAnchor?.focus({ preventScroll: true });
-  popupAnchor = undefined;
-}
-
-function openPopup(anchor, children, focus) {
-  if (popupAnchor === anchor) { closePopup(true); return; }
-  closePopup();
-  popup.replaceChildren(...children);
-  popupAnchor = anchor;
-  anchor.setAttribute("aria-expanded", "true");
-  popup.hidden = false;
-  const rect = anchor.getBoundingClientRect();
-  const x = clamp(rect.left, 8, Math.max(8, innerWidth - popup.offsetWidth - 8));
-  const above = rect.bottom + popup.offsetHeight + 8 > innerHeight && rect.top > innerHeight - rect.bottom;
-  const y = above ? rect.top - popup.offsetHeight - 4 : rect.bottom + 4;
-  popup.style.left = x + "px";
-  popup.style.top = clamp(y, 8, Math.max(8, innerHeight - popup.offsetHeight - 8)) + "px";
-  (focus ?? popup.querySelector("button, input"))?.focus({ preventScroll: true });
-}
-
-function choice(label, select, checked) {
-  const item = document.createElement("button");
-  item.type = "button";
-  item.textContent = label;
-  if (checked !== undefined) item.setAttribute("aria-pressed", checked);
-  item.addEventListener("click", () => { closePopup(true); select(); });
-  return item;
-}
-
-function field(label, value, submit) {
-  const form = document.createElement("form");
-  const caption = document.createElement("label");
-  caption.textContent = label;
-  const input = document.createElement("input");
-  input.type = "text";
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  input.value = value;
-  caption.append(input);
-  const apply = document.createElement("button");
-  apply.textContent = "Apply";
-  form.append(caption, apply);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    input.setCustomValidity("");
-    if (submit(input.value.trim())) closePopup(true);
-    else {
-      input.setCustomValidity("Enter a valid value.");
-      input.reportValidity();
-    }
-  });
-  input.addEventListener("input", () => input.setCustomValidity(""));
-  return { form, input };
 }
 
 function editValue(id, anchor) {
@@ -534,88 +432,14 @@ for (const side of ["start", "interval"]) {
 }
 for (const id of Object.keys(dialLabels)) bindDial(id);
 
-button("open", "Load local preset (unavailable in demo)", null).disabled = true;
-button("save", "Save preset (unavailable in demo)", null).disabled = true;
-function image(path) {
-  const poster = document.querySelector("#poster, .poster");
-  const resolved = window.svPreviewAssets?.[path] || new URL(path, document.baseURI).href;
-  if (poster && (poster.dataset.svAsset === path ||
-      (poster.src === resolved && (poster.crossOrigin === "anonymous" ||
-       new URL(resolved).origin === location.origin)))) {
-    return poster.decode().then(() => poster);
-  }
-  return new Promise((resolve, reject) => {
-    const asset = new Image();
-    if (location.protocol !== "file:") asset.crossOrigin = "anonymous";
-    asset.onload = () => resolve(asset);
-    asset.onerror = () => reject(new Error(path));
-    asset.src = resolved;
-  });
-}
-
-function loadTheme(theme) {
-  if (sprites[theme]) return sprites[theme].ready;
-  const entry = sprites[theme] = {};
-  entry.ready = Promise.all([image("assets/" + theme + "-base.webp"), image("assets/" + theme + "-layers.webp")]).then(([base, sheet]) => {
-    entry.loaded = { base, sheet, layers: layers[theme] };
-  }).catch(error => { delete sprites[theme]; throw error; });
-  return entry.ready;
-}
-
-let themeRequest = 0;
-async function changeTheme(next) {
-  const request = ++themeRequest;
-  try {
-    const theme = next ? "dark" : "light";
-    await loadTheme(theme);
-    if (request !== themeRequest) return false;
-    dark = next;
-    refresh();
-    return true;
-  } catch {
-    if (request === themeRequest) announce("This theme could not be loaded.");
-    return false;
-  }
-}
-
-button("theme", "Appearance", (event) => {
-  const color = field("Accent color", accent, (value) => {
-    if (!/^#?[a-f0-9]{6}$/i.test(value)) return false;
-    accent = ("#" + value.replace(/^#/, "")).toLowerCase();
-    refresh();
-    return true;
-  });
-  openPopup(event.currentTarget, [
-    choice(dark ? "Light theme" : "Dark theme", () => changeTheme(!dark)),
-    color.form,
-    choice("Reset appearance", () => { accent = colorDefault; changeTheme(false); }),
-  ]);
-}).setAttribute("aria-haspopup", "true");
-
-document.addEventListener("pointerdown", (event) => {
-  if (popupAnchor && !popup.contains(event.target) && !popupAnchor.contains(event.target)) closePopup();
-});
-document.addEventListener("focusin", (event) => {
-  if (popupAnchor && event.target !== popupAnchor && !popup.contains(event.target)) closePopup();
-});
-document.addEventListener("keydown", (event) => {
-  if (!popupAnchor) return;
-  if (event.key === "Escape") { event.preventDefault(); closePopup(true); return; }
-  if (event.target.tagName === "INPUT" || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-  const items = [...popup.querySelectorAll("button, input")];
-  const current = items.indexOf(document.activeElement);
-  event.preventDefault();
-  items[(current + items.length + (event.key === "ArrowDown" ? 1 : -1)) % items.length]?.focus();
-});
-window.addEventListener("resize", () => closePopup());
-$("viewport").addEventListener("scroll", () => closePopup());
+bindAppearance(button("theme", "Appearance", () => {}));
 window.addEventListener("blur", () => setKill(false));
 
-loadTheme("light").then(() => {
-  refresh();
-  instrument.inert = false;
-  instrument.setAttribute("aria-busy", "false");
-}).catch(() => {
-  instrument.setAttribute("aria-busy", "false");
-  announce("The interactive preview could not load.");
+startPreview(instrument, {
+  sources: {
+    light: ["assets/light-base.webp", "assets/light-layers.webp"],
+    dark: ["assets/dark-base.webp", "assets/dark-layers.webp"],
+  },
+  layers,
+  onChange: refresh,
 });
