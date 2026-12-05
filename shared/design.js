@@ -62,7 +62,7 @@ const Colour = {
 };
 
 const sv = {
-  linework: Colour.argb(0xff858587),
+  linework: Colour.argb(0xff848484),
   white: Colour.argb(0xfff7f7f7),
   ink: Colour.argb(0xff101010),
   accent: Colour.argb(0xff54d2c8),
@@ -555,9 +555,12 @@ const matrixArgs = (m) => [m.a, m.b, m.c, m.d, m.e, m.f];
 const rotaryStart = Math.PI * 1.25, rotaryEnd = Math.PI * 2.75;
 // A dial face: its layout in the component, tick and pointer outlines, and its shadow.
 class DialFace {
-  constructor({ slider, textBox, tickSize, ticks, pointer, shadowRadius }) {
+  // As Design.cpp: minor ticks use linework; major ticks use majorTickColour, or the palette text.
+  constructor({ slider, textBox, tickSize, ticks, majorTicks, majorTickColour, pointer, shadowRadius }) {
     this.slider = slider; this.textBox = textBox; this.tickSize = tickSize;
     this.ticks = new Path2D(ticks);
+    this.majorTicks = majorTicks ? new Path2D(majorTicks) : null;
+    this.majorTickColour = majorTickColour;
     this.pointerData = pointer;
     this.pointer = new Path2D(pointer);
     this.pointerBox = pathBounds(pointer);
@@ -590,6 +593,10 @@ function drawDialFace(ctx, materials, face, origin) {
   ctx.translate(c.x - half, c.y - half);
   ctx.fillStyle = Colour.css(sv.linework);
   ctx.fill(face.ticks);
+  if (face.majorTicks) {
+    ctx.fillStyle = Colour.css(face.majorTickColour ?? materials.palette.text);
+    ctx.fill(face.majorTicks);
+  }
   ctx.restore();
   face.shadow.draw(ctx, b, 0.5, 3);
   const image = materials.dark ? artwork.graphite : artwork.silver;
