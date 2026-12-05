@@ -125,6 +125,18 @@ const { thresholdBox, lookaheadBox, reductionBox } = Object.fromEntries(
 const dialCentre = (slot) => leftColumnX + controlWidth / 4 + controlWidth / 2 * slot;
 const dialSeparatorTop = timingHeaderBaseline - 1;
 const logoTile = native.logoTile;
+// Panel.h snaps the exported wordmark's vertical strokes left by 0.128 logical pixels.
+const wordmark = new Path2D();
+wordmark.addPath(new Path2D(native.logo), new DOMMatrix().translate(-0.128, 0));
+// JUCE 9 fits these SVGs by viewBox, keeping their designed whitespace.
+const svgIcons = {
+  sun: { ...icons.sun, bounds: rect(4, 4, 112, 112) },
+  moon: { ...icons.moon, bounds: rect(4, 4, 112, 112) },
+  load: { ...icons.load, bounds: rect(240, 299, 775, 725) },
+  save: { ...icons.save, bounds: rect(22, 28, 76, 71) },
+  previous: { ...icons.previous, bounds: rect(728, 61, 10, 6) },
+  next: { ...icons.next, bounds: rect(728, 77, 10, 6) },
+};
 
 // GainScale: the gain lane's decibel scale, chosen from the reduction depth.
 const gainScale = {
@@ -186,7 +198,7 @@ const timingDials = ["hold", "release"].map((name, slot) => ({
 function paintStatic(ctx) {
   const m = materials;
   m.framedShell(ctx);
-  drawEnamelWordmark(ctx, path(native.logo), logoTile, m.dark);
+  drawEnamelWordmark(ctx, wordmark, logoTile, m.dark);
   fillPath(ctx, native.version, m.palette.text);
   // Shape card.
   m.card(ctx, shapeCard);
@@ -201,7 +213,7 @@ function paintStatic(ctx) {
   fillRect(ctx, controlCard.x + controlCard.w / 2, dialSeparatorTop, 1, controlCard.y + controlCard.h - 23 - dialSeparatorTop, sv.disabledIcon);
   for (const d of timingDials) drawDialFace(ctx, m, smallFace, d.bounds);
   paintPresetBrowser(ctx, { x: 188, y: 105 });
-  drawIcon(ctx, m.dark ? icons.sun : icons.moon, R.reduced(themeBounds, sv.faceInset));
+  drawIcon(ctx, m.dark ? svgIcons.sun : svgIcons.moon, R.reduced(themeBounds, sv.faceInset));
   // Display.
   m.insetPanel(ctx, displayBounds);
   fillPath(ctx, native.labels.TRIGGER, sv.white);
@@ -241,10 +253,10 @@ function paintPresetBrowser(ctx, o) {
   fillRect(ctx, previous.x - 1, select.y + 1, 2, select.h - 2, sv.linework);
   fillRect(ctx, next.x, next.y - 1, next.w, 2, sv.linework);
   fillRect(ctx, load.x + load.w - 1, load.y + 1, 2, load.h - 2, sv.linework);
-  drawIcon(ctx, icons.previous, rect(previous.x + 7, previous.y + 4, 10, 6));
-  drawIcon(ctx, icons.next, rect(next.x + 7, next.y + 5, 10, 6));
-  drawIcon(ctx, icons.load, R.sizeKeepingCentre(load, 18, 18));
-  drawIcon(ctx, icons.save, R.sizeKeepingCentre(save, 18, 18));
+  drawIcon(ctx, svgIcons.previous, rect(previous.x + 7, previous.y + 4, 10, 6));
+  drawIcon(ctx, svgIcons.next, rect(next.x + 7, next.y + 5, 10, 6));
+  drawIcon(ctx, svgIcons.load, R.sizeKeepingCentre(load, 18, 18));
+  drawIcon(ctx, svgIcons.save, R.sizeKeepingCentre(save, 18, 18));
   // The factory state's name, as the plug-in shows it on first open; the demo has no other presets.
   drawText(ctx, "Init Patch", R.reduced(select, 10, 0), 17, materials.accent);
 }
@@ -642,11 +654,15 @@ function drawColumns(begin, end) {
     fills.get(key).rect(x, y, w, h);
   };
   const current = new Path2D(), previous = new Path2D();
-  for (let col = Math.max(0, begin - 1); col < Math.min(sweepWidth, end + 1); col++) {
+  // Match AudioDisplay: include both neighbours of the 2 px gain stroke before clipping.
+  const traceReach = 2;
+  for (let col = Math.max(0, begin - traceReach); col < Math.min(sweepWidth, end + traceReach); col++) {
     const bin = sweep.bins[col];
     if (bin.cycle < 0 || bin.cycle < sweep.cycle - 1 || bin.cycle > sweep.cycle) continue;
     const active = bin.cycle === sweep.cycle, x = triggerLane.x + col, opacity = active ? 1 : 0.3;
-    if (view.audio) {
+    // At fractional scales the whole-device-pixel clip can touch the adjoining trigger column.
+    const drawsTrigger = col >= begin - 1 && col < end + 1;
+    if (drawsTrigger && view.audio) {
       const bar = (low, high, ink) => {
         const y = triggerPeakY(Math.max(-low, high));
         if (y >= triggerLane.y + triggerLane.h) return;
@@ -654,7 +670,7 @@ function drawColumns(begin, end) {
       };
       bar(bin.waveLow, bin.waveHigh, sv.linework);
       bar(bin.detectedLow, bin.detectedHigh, accent);
-    } else if (bin.notes.size) {
+    } else if (drawsTrigger && bin.notes.size) {
       const step = triggerLane.h / pitch.rows;
       const edge = (row) => Math.round(triggerLane.y + triggerLane.h - row * step);
       const ink = Colour.withAlpha(accent, 0.85 * opacity);
@@ -687,6 +703,7 @@ function clearHistory() {
   for (const b of sweep.bins) b.cycle = -1;
   sweepFull = true;
 }
+const displayFrameMs = 1000 / 30;
 let lastTime;
 function paintLive(ctx, time) {
   const s = editor.canvas.width / W;
@@ -697,7 +714,7 @@ function paintLive(ctx, time) {
     sweepFull = true;
   }
   if (running) {
-    const elapsed = lastTime === undefined ? 1000 / 60 : Math.min(100, time - lastTime);
+    const elapsed = lastTime === undefined ? displayFrameMs : Math.min(100, time - lastTime);
     lastTime = time;
     const before = Math.floor(sweep.phase * sweepWidth);
     const samples = Math.round(elapsed / 1000 * rate);
@@ -727,7 +744,10 @@ const root = document.getElementById("instrument");
 const editor = new Editor({ root, width: W, height: H, materials, paintStatic, paintDynamic, paintLive,
   liveBounds: R.expanded(sweepArea, 0, 2) });
 editor.staticKey = () => (materials.dark ? "d" : "l") + Colour.toHex(materials.accent) + (view.audio ? "a" : "m") + view.bars + gainScale.db;
-editor.animations.add("display");
+setInterval(() => {
+  if (running && editor.visible && !document.hidden) editor.frame();
+  else lastTime = undefined;
+}, displayFrameMs);
 
 function refresh() {
   if (!dragging) {
@@ -800,7 +820,7 @@ triggerOptions.forEach((o, i) => {
       refresh();
     });
 });
-actionHotspot("listen", listen, "Listen", "Auditions held MIDI notes or detected sidechain audio.", () => {
+actionHotspot("listen", listen, "Listen", "Shows the audition state. The browser preview is silent.", () => {
   view.listen = !view.listen;
   refresh();
 });
@@ -1042,6 +1062,7 @@ window.svDemo = {
   freeze() {
     running = false;
     clearHistory();
+    editor.frame();
   },
   set(changes) {
     for (const [id, v] of Object.entries(changes)) {
